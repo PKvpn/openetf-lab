@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# 2026-12-27 | Codex (GPT-6) | Implement the standalone synthetic release candidate.
+[build-system]
+requires = ["setuptools>=77.0.3", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "openetf-lab"
+version = "0.1.0"
+description = "Reproducible offline ETF research from dated disclosures"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE", "NOTICE"]
+dependencies = []
+
+# 2026-12-27 | Codex (GPT-6) | Record the public source URL in distribution metadata.
+[project.urls]
+Source = "https://github.com/PKvpn/openetf-lab"
+
+[project.optional-dependencies]
+browser = ["playwright>=1.49,<2"]
+
+[project.scripts]
+openetf = "openetf_lab.cli:main"
+
+[tool.setuptools.package-data]
+openetf_lab = ["dashboard.html"]

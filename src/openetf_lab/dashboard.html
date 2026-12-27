@@ -1,0 +1,149 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- 2026-12-27 | Codex (GPT-6) | Provide a self-contained point-in-time dashboard. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>OpenETF Lab</title>
+<style>
+:root{font:16px system-ui;color:#e6f4ed;background:#101e1a;color-scheme:dark}body{max-width:1120px;margin:auto;padding:clamp(14px,4vw,48px)}h1{font-size:clamp(2rem,5vw,3.8rem);letter-spacing:-.06em;margin:.2em 0}.muted,#meta{color:#b1c6bb}header{border-bottom:1px solid #3d5a4e;padding-bottom:1rem}section{margin:1.6rem 0}article,details,.scroll{border:1px solid #3d5a4e;border-radius:12px;padding:1rem;background:#172a22}#market,#groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}strong{display:block;font-size:1.5rem;color:#b6f5c6;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end}label{display:grid;gap:4px}input,button,select{min-height:40px;padding:0 9px;font:inherit;border:1px solid #55826c;border-radius:6px;background:#20382d;color:inherit}button,summary{cursor:pointer}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{text-align:left;padding:9px;border-bottom:1px solid #3d5a4e}tr:last-child td{border-bottom:0}.scroll,pre{overflow:auto}pre{max-height:22rem}details{margin-top:.5rem}a{color:#b6f5c6}#status{overflow-wrap:anywhere}
+</style></head>
+<body><header><h1>OpenETF Lab</h1><p id="meta"></p></header>
+<section><h2>Market overview</h2><div id="market"></div></section>
+<section><h2>Index groups</h2><div id="groups"></div></section>
+<section><h2>Asset pools</h2><div class="controls">
+<label>Search<input id="query" type="search" placeholder="Fund, pool or index"></label>
+<label>Group<select id="group"><option value="">All groups</option></select></label>
+<label>Sort<select id="sort"><option value="pool">Pool</option><option value="aum">AUM ↓</option><option value="flow">Net flow ↓</option></select></label>
+<button id="copy">Copy view link</button><button id="csv">Download filtered CSV</button>
+</div><p id="status" role="status"></p><div class="scroll"><table><thead><tr><th>Pool</th><th>Index</th><th>Style</th><th>AUM · CNY 100m</th><th>Est. flow · CNY 100m</th><th>Share change</th><th>Group AUM share</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<section><h2>Fund details and data quality</h2><div id="details"></div></section>
+<!-- 2026-12-27 | Codex (GPT-6) | Identify source and license in standalone exports. --><footer><p>OpenETF Lab 0.1.0 · AGPL-3.0-only · <a href="https://github.com/PKvpn/openetf-lab">Project source</a>. Use the accompanying source distribution for this build.</p></footer><script id="payload" type="application/json">__REPORT_DATA__</script>
+<script>
+"use strict";
+const get = id => document.getElementById(id);
+const data = JSON.parse(get("payload").textContent);
+const columns = ["pool","index","style","aum","flow","shares","share_change","turnover","close"];
+const ui = [get("query"), get("group"), get("sort")];
+const groupKey = row => JSON.stringify([row.index,row.style]);
+const amount = value => value === null ? "—" : (Number(value)/1e8).toLocaleString("en",{maximumFractionDigits:6});
+const count = value => value === null ? "—" : value;
+
+/** Make a DOM node using plain text. */
+function node(tag, text) {
+  const element = document.createElement(tag);
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+/** Show complete or covered-only group figures with explicit coverage. */
+function card(parent, title, row) {
+  const article = node("article");
+  article.append(node("h3",title), node("strong",amount(row.covered_aum)+" · CNY 100m"),
+    node("p", "AUM "+row.aum_covered+"/"+row.expected+
+      (row.aum === null && row.aum_covered ? " · covered subtotal" : "")),
+    node("p", "Est. flow "+row.flow_covered+"/"+row.expected+
+      " · in "+amount(row.covered_inflow)+" · out "+amount(row.covered_outflow)+
+      " · net "+amount(row.covered_net)+(row.net === null && row.flow_covered ? " · covered subtotal" : "")));
+  parent.append(article);
+}
+/** Build a detail panel with original inputs and multi-period values. */
+function detail(row) {
+  const box = node("details");
+  box.append(node("summary",row.pool+" · "+row.listings.map(item => item.fund).join(", ")));
+  for (const item of row.listings) {
+    box.append(node("p",item.exchange+" / "+item.fund+" · AUM day "+(item.aum_day ?? "—")+
+      " · "+(item.aum_method ?? "unavailable")+" · "+(item.issues.join(", ") || "covered")));
+    const inputs = [...item.input_ids,...item.previous_input_ids].map(id => ({id,...data.inputs[id]}));
+    box.append(node("pre",JSON.stringify(inputs,null,2)));
+  }
+  if (row.conflict) box.append(node("p","Conflicting pool membership"));
+  if (row.conflicting_metrics) box.append(node("p","Conflicting metrics: "+row.conflicting_metrics.join(", ")));
+  box.append(node("h3","Research windows"),node("pre",JSON.stringify(row.periods,null,2)));
+  return box;
+}
+/** Apply the current controls and render the selected asset pools. */
+function render() {
+  const [query, group, sort] = ui.map(field => field.value);
+  const needle = query.trim().toLowerCase();
+  const visible = data.pools.filter(row =>
+    (!group || row.listings.some(item => groupKey(item) === group)) &&
+    [row.pool,...row.listings.flatMap(item => [item.fund,item.name,item.index,item.exchange])]
+      .some(value => value.toLowerCase().includes(needle)));
+  if (sort !== "pool") visible.sort((a,b) => (b[sort] === null ? -Infinity : Number(b[sort])) -
+    (a[sort] === null ? -Infinity : Number(a[sort])));
+  get("rows").replaceChildren();
+  get("details").replaceChildren();
+  for (const row of visible) {
+    const tr = node("tr");
+    const share = row.aum_share == null ? "—" : (Number(row.aum_share)*100).toFixed(2)+"%";
+    const values = [row.pool,count(row.index),count(row.style),amount(row.aum),amount(row.flow),
+      count(row.share_change),share];
+    for (const [i,value] of values.entries()) {
+      const cell = node("td",value);
+      if (i === 3 || i === 4) cell.dataset.cny = row[i === 3 ? "aum" : "flow"] ?? "";
+      tr.append(cell);
+    }
+    get("rows").append(tr);
+    get("details").append(detail(row));
+  }
+  const covered = visible.filter(row => row.aum !== null);
+  const subtotal = covered.reduce((sum,row) => sum + Number(row.aum),0);
+  get("status").textContent = visible.length+" pools · "+covered.length+"/"+visible.length+
+    " AUM covered · "+amount(covered.length ? subtotal : null)+" CNY 100m";
+  return visible;
+}
+/** Restore controls from the shareable fragment. */
+function restore() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  for (const field of ui) field.value = params.get(field.id) || (field.id === "sort" ? "pool" : "");
+  if (!get("sort").value) get("sort").value = "pool";
+  render();
+}
+/** Write a history entry for each committed filter change. */
+function save() {
+  const params = new URLSearchParams(ui.filter(field => field.value).map(field => [field.id,field.value]));
+  const hash = "#"+params;
+  if (location.hash !== hash) history.pushState(null,"",hash);
+  render();
+}
+/** Protect formula-like text and preserve exact decimal strings. */
+function csvCell(value, index) {
+  let text = value ?? "";
+  if (index < 3 && /^[\s]*[=+@-]|^[\t\r\n]/u.test(text)) text = "'"+text;
+  return '"'+text.replaceAll('"','""')+'"';
+}
+/** Download the same exact fields as the standalone CSV. */
+function download() {
+  const rows = render().map(row => columns.map(key => row[key]));
+  const csv = [columns,...rows].map(row => row.map(csvCell).join(",")).join("\r\n")+"\r\n";
+  const url = URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  const link = node("a");
+  link.href = url;
+  link.download = "filtered.csv";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url),1000);
+}
+/** Copy the saved view and provide a fallback for restricted file URLs. */
+async function copy() {
+  save();
+  try {
+    await navigator.clipboard.writeText(location.href);
+    get("status").textContent = "View link copied";
+  } catch {
+    get("status").textContent = location.href;
+  }
+}
+get("meta").textContent = (data.synthetic ? "Synthetic data · " : "")+data.day+" · cutoff "+data.cutoff;
+card(get("market"),"Independent asset pools",data.market);
+for (const group of data.groups) {
+  const title = group.index+" · "+group.style;
+  card(get("groups"),title,group);
+  get("group").add(new Option(title,groupKey(group)));
+}
+for (const field of ui) field.addEventListener("change",save);
+get("query").addEventListener("input",render);
+addEventListener("popstate",restore);
+addEventListener("hashchange",restore);
+get("copy").addEventListener("click",copy);
+get("csv").addEventListener("click",download);
+restore();
+</script></body></html>

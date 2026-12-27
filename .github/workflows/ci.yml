@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# 2026-12-27 | Codex (GPT-6) | Cover candidate acceptance with synthetic regression tests.
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  core:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install build
+      - run: python -m build
+      - run: python tools/verify_distribution.py dist
+      - run: python -m pip install --no-index --find-links dist openetf-lab==0.1.0
+      - run: python -m unittest discover -s tests -v
+      - run: openetf demo --output reports/ci
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install ".[browser]"
+      - run: python -m playwright install --with-deps chromium
+      - run: mkdir -p reports
+      - run: python -m unittest discover -s tests/browser -v
