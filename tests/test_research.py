@@ -6,6 +6,7 @@ import csv
 from decimal import Decimal
 import io
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -145,6 +146,94 @@ class ResearchTest(unittest.TestCase):
             self.assertEqual(rows[0]["pool"], "'=Formula")
             self.assertEqual(next(row["flow"] for row in rows if row["pool"] == "B"), "-20000000.00")
 
+    # 2026-12-27 | gpt-6-luna | Reproduce overlapping listing-to-pool assignments and guard release entry points.
+    def test_membership_conflict_reproduces_duplicate_pool_totals(self):
+        """Reject one listing assigned to distinct active pools before totals inflate."""
+        doc = synthetic()
+        member = next(row for row in doc["members"] if row["fund"] == "B")
+        doc["members"].append(member | {"pool": "B-duplicate"})
+        with self.assertRaisesRegex(ValueError, "overlapping membership"):
+            parse_dataset(canonical(doc))
+        doc["members"].reverse()
+        with self.assertRaisesRegex(ValueError, "overlapping membership"):
+            parse_dataset(canonical(doc))
+        with self.assertRaisesRegex(ValueError, "overlapping membership"):
+            report(doc, DEMO_DAY, DEMO_CUTOFF)
+
+    def test_identical_member_rows_do_not_double_count(self):
+        """Allow exact duplicate membership rows while counting their asset pool once."""
+        doc = synthetic()
+        member = next(row for row in doc["members"] if row["fund"] == "B")
+        doc["members"].append(member.copy())
+        result = report(parse_dataset(canonical(doc)), DEMO_DAY, DEMO_CUTOFF)
+        self.assertEqual(atlas(result)["expected"], 2)
+        self.assertEqual(atlas(result)["aum"], 400_000_000)
+        self.assertEqual(atlas(result)["net"], 0)
+
+    def test_overlapping_member_intervals_are_rejected(self):
+        """Reject partial overlaps, including open-ended ranges and same-pool aliases."""
+        for end, pool in (("2025-01-03", "B"), (None, "B-duplicate")):
+            doc = synthetic()
+            member = next(row for row in doc["members"] if row["fund"] == "B")
+            overlap = member | {"start": "2025-01-02", "pool": pool}
+            if end is not None:
+                overlap["end"] = end
+            doc["members"].append(overlap)
+            with self.subTest(end=end, pool=pool):
+                with self.assertRaisesRegex(ValueError, "overlapping membership"):
+                    parse_dataset(canonical(doc))
+                doc["members"].reverse()
+                with self.assertRaisesRegex(ValueError, "overlapping membership"):
+                    parse_dataset(canonical(doc))
+
+    def test_adjacent_membership_intervals_are_allowed(self):
+        """Allow a listing to change pools exactly at the prior interval end."""
+        doc = synthetic()
+        member = next(row for row in doc["members"] if row["fund"] == "B")
+        doc["members"].remove(member)
+        doc["members"].append(member | {"end": "2025-01-03"})
+        doc["members"].append(member | {"start": "2025-01-03", "pool": "B-next"})
+        parsed = parse_dataset(canonical(doc))
+        result = report(parsed, "2025-01-03", "2025-01-03T20:00:00Z")
+        self.assertEqual(sum(pool["pool"] == "B" for pool in result["pools"]), 0)
+        self.assertEqual(sum(pool["pool"] == "B-next" for pool in result["pools"]), 1)
+
+    def test_different_exchanges_can_reuse_fund_code(self):
+        """Treat exchange and fund together as the listing identity."""
+        doc = synthetic()
+        source = next(row for row in doc["members"] if row["fund"] == "B")
+        doc["members"].append(source | {"exchange": "SIM-X", "pool": "X"})
+        parsed = parse_dataset(canonical(doc))
+        self.assertTrue(any(row["exchange"] == "SIM-X" for row in parsed["members"]))
+
+    def test_multiple_listings_in_one_asset_pool_are_counted_once(self):
+        """Retain multiple exchange listings in a single independent asset pool."""
+        result = report(synthetic(), DEMO_DAY, DEMO_CUTOFF)
+        pool = next(row for row in result["pools"] if row["pool"] == "A")
+        self.assertEqual({row["exchange"] for row in pool["listings"]}, {"SIM-A", "SIM-B"})
+        self.assertEqual(pool["aum"], 220_000_000)
+        self.assertEqual(atlas(result)["aum"], 400_000_000)
+
+    def test_cli_validate_and_report_reject_membership_conflict(self):
+        """Require CLI validation and report commands to reject the same input."""
+        from contextlib import redirect_stderr
+        from openetf_lab.cli import main
+
+        doc = synthetic()
+        member = next(row for row in doc["members"] if row["fund"] == "B")
+        doc["members"].append(member | {"pool": "B-duplicate"})
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "conflict.json"
+            source.write_bytes(canonical(doc))
+            with redirect_stderr(io.StringIO()):
+                validated = main(["validate", str(source)])
+                rendered = main(["report", str(source), "--day", DEMO_DAY,
+                                 "--cutoff", DEMO_CUTOFF, "--output",
+                                 str(Path(directory) / "report")])
+        self.assertEqual(validated, 2)
+        self.assertEqual(rendered, 2)
+
+    # 2026-12-27 | gpt-6-luna | Require the path escape check to execute on Linux CI.
     def test_output_symlink(self):
         """Refuse to write reports through a link outside the output directory."""
         with tempfile.TemporaryDirectory() as directory:
@@ -157,6 +246,8 @@ class ResearchTest(unittest.TestCase):
             try:
                 link.symlink_to(outside)
             except OSError as error:
+                if os.name != "nt":
+                    raise
                 self.skipTest(str(error))
             with self.assertRaises(ValueError):
                 write_report(canonical(synthetic()), output, DEMO_DAY, DEMO_CUTOFF)

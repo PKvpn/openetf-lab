@@ -1,44 +1,26 @@
-# OpenETF Lab v0.1.0 本地验收
+# OpenETF Lab public repository status
 
-验收日期 2026-12-27。候选版本使用 2 个虚构指数、6 个交易所挂牌产品、5 个独立资产池、6 个交易日和 37 条披露记录。
+Last reviewed on 2026-12-27.
 
-| 工单 | 结果与证据 |
-|---|---|
-| OSS-01 | 独立 Git 根已建立，发布候选接续公开仓库历史。生成物和本地环境受忽略规则保护。 |
-| OSS-02 | 通用公式依据工单独立实现。来源审阅底稿存于本地忽略目录。第三方构建和浏览器工具待公开前按最终锁定版本复核。 |
-| OSS-03 | 英文数据契约、中文快速入门和随包确定性合成生成器。含跨年、缺净值、拆分、重复池和迟到修订。 |
-| OSS-04 | Atlas 被动组 2 个资产池，规模 4.00 亿元，估算流入及流出各 0.20 亿元，净额为零。缺件日规模覆盖 1/2，完整合计为空。 |
-| OSS-05 | 原始输入按摘要归档，可得与首次取得时间共同约束重放。测试覆盖重复导入、冲突、过期与迟到修订。 |
-| OSS-06 | 支持日周月季年、3/5/10/20/100 个交易日及自然周年窗口。回归涵盖跨年、节假日、闰年、缺日和开放周期。 |
-| OSS-07 | 本机无头 Chrome 运行三轮，每轮 1240px 与 390px 各一遍。涵盖查询、筛选、排序、历史导航、链接、布局及 CSV 数据对账。截图在忽略目录。 |
-| OSS-08 | 本地 wheel 和 sdist。使用 Python 3.12.4 在干净虚拟环境从 wheel 离线安装，从源码目录外执行 demo、validate、report 和回归。 |
-| OSS-09 | GitHub CI 定义包含 Windows 和 Linux 核心矩阵及独立浏览器任务。Windows 本地核心用例 10 通过、1 跳过。远端 CI 与 Playwright 用例待运行。 |
-| OSS-10 | 双语入口、方法、变更日志、贡献及安全文档已就绪。当前采用 AGPL-3.0-only，源码公开、发行和申请待所有者审核。 |
+## Public source
 
-## 复跑
+PR #1 merged into public `main` at `8995056580ef49164507de22f8ada22af8c12716`. The merged tree matched candidate `3f390df`. GitHub Actions run 52077140261 completed successfully on this main commit with four Windows/Linux Python 3.11/3.13 core jobs and one browser job. No GitHub Release or package index release has been made.
 
-```powershell
-python -m build --no-isolation
-python -m pip install --no-index dist/openetf_lab-0.1.0-py3-none-any.whl
-python -m unittest discover -s tests -v
-openetf demo --output reports/demo
-```
+The local repair branch `fix/asset-pool-membership` starts from `8995056`. A synthetic regression reproduced an ambiguous listing assignment increasing Fictional Atlas passive-group coverage from 2 to 3 asset pools, AUM from CNY 400 million to CNY 580 million, and estimated net flow from CNY 0 to CNY -20 million. The candidate now rejects overlapping effective membership intervals for the same exchange and fund in both the Python report API and the CLI. The documented reproduction is `python -m unittest discover -s tests -p test_research.py -k membership_conflict -v`.
 
-本机 `craw` 实际为 Python 3.9.23，发行候选最低支持 Python 3.11。验证使用 Python 3.12.4。当前 Windows 权限拒绝创建符号链接，路径隔离的实物链接测试由 CI 中支持链接的执行器覆盖。浏览器本地验收使用已安装 Chrome 和独立临时用户目录，CI 采用 Playwright。CDP 冒烟脚本位于本地忽略目录 `reports/browser_smoke.py`。
+Exact duplicate member rows remain allowed and count once. Adjacent, non-overlapping intervals are accepted. A fund code may recur on another exchange. Separate exchange listings assigned to the same asset pool remain visible and aggregate once.
 
-主要限制见[计算方法](methodology.md)与[发布审核](release-review.md)。第三方工具、商标与命名、公开渠道和申请均在总控确认后处理。
+## Verification
 
-## PUB-01 至 PUB-03 发布候选
+- Windows Python 3.12.4 regression ran 18 tests, with 17 passing and the Windows symlink privilege case skipped. This ran once from the source checkout and again from each clean wheel and sdist installation. Membership tests include exact duplicate, same-pool and cross-pool overlap, open end, adjacent intervals, reverse order, cross-exchange reuse, multiple listings, API and CLI.
+- Linux and Windows GitHub Actions are configured to test built wheel installations and verify the imported site-packages path. Existing five-job success predates this fix. The fix branch has not run on hosted Linux yet. The local host has no Linux container or WSL distribution.
+- The candidate build uses a fresh output directory and a new Python 3.12.4 build environment. Wheel and sdist checks verify license metadata, included notices and exact package version. The sdist includes the screenshot files used by README. Each format installed from its explicit path into its own clean environment.
+- Installation verification reports the imported module path and rejects imports from the checkout.
+- Playwright browser regression passed from the installed candidate wheel on desktop and 390-pixel mobile viewports. Desktop and mobile screenshots show only the bundled fictional report.
+- The public GitHub account API returned no visible profile email. The prior public candidate commit uses a nonpersonal placeholder author email. No private local Git email is copied into source or documentation. GitHub private vulnerability reporting was checked on 2026-12-27 and is disabled. See [Security](../SECURITY.md) for the currently usable reporting instructions.
 
-| 工单 | 结果 |
-|---|---|
-| PUB-01 | 只读核验公开 `main`，基线 `b0d6b8b`。候选分支 `release/v0.1.0-rc1` 接续该历史，保留原有源码和本地验证产物。 |
-| PUB-02 | 保留远端 LICENSE，忽略换行排版后与 GNU 正文一致。原创代码标记 AGPL-3.0-only，两个发行格式包含 LICENSE 和 NOTICE。贡献审核和另行授权规则见[权利记录](rights-record.md)。 |
-| PUB-03 | 使用 Python 3.12.4 验证两个发行格式。候选包使用 setuptools 80.9.0 构建，核心库运行时只依赖标准库。wheel 与 sdist 分别在干净环境离线安装，源码目录外的三个 CLI 命令均通过。两次核心回归各 10 项通过、1 项因 Windows 链接权限跳过。Playwright 本地通过桌面和 390 像素两个视口，独立 Chrome 从安装包演示另通过三轮双视口。Git、候选包和生成报告的隐私检查及发行摘要另附本地审核记录。 |
+## Rights and next gate
 
-```powershell
-python -m build --no-isolation --outdir dist/pub-rc1
-python tools/verify_distribution.py dist/pub-rc1
-```
+The repository uses AGPL-3.0-only. The file-level [rights record](rights-record.md) identifies the outstanding evidence needed before any separate commercial license is granted. No owner or author authority is assumed from repository access alone.
 
-PyPI 的 `openetf-lab` 项目查询返回 HTTP 404。发布前应重新核对名称。本机无可用的 WSL Linux 环境。Linux 符号链接回归与 GitHub CI 留待可用执行器。源码公开、发行和 OpenAI 申请待所有者批准。未来商业许可取决于逐文件权利及授权证据。
+This is a public-source repair candidate. Formal GitHub Release and PyPI publication remain pending owner review. The owner may review the local candidate commit before deciding whether to push this repair branch.

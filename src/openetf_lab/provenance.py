@@ -49,6 +49,27 @@ def unique_object(pairs):
     return result
 
 
+
+# 2026-12-27 | gpt-6-luna | Reject ambiguous overlapping history for each exchange listing.
+def validate_membership_intervals(members):
+    """Reject overlapping assignments for one exchange and fund while allowing exact copies."""
+    by_listing = {}
+    for member in members:
+        key = (member["exchange"], member["fund"])
+        start = day(member["start"])
+        end = day(member["end"]) if member.get("end") else date.max
+        by_listing.setdefault(key, []).append((start, end, digest(member)))
+
+    for assignments in by_listing.values():
+        unique = sorted(set(assignments), key=lambda item: (item[0], item[1], item[2]))
+        latest_end = None
+        for start, end, _ in unique:
+            if latest_end is not None and start < latest_end:
+                raise ValueError("overlapping membership intervals")
+            latest_end = end
+
+
+
 def parse_dataset(raw):
     """Read version one JSON and validate units, identities, and revision metadata."""
     if len(raw) > 20_000_000:
@@ -72,6 +93,8 @@ def parse_dataset(raw):
             raise ValueError("membership end must follow start")
         if member["style"] not in ("passive", "enhanced"):
             raise ValueError("unknown fund style")
+    # 2026-12-27 | gpt-6-luna | Apply the same listing interval check to validated file input.
+    validate_membership_intervals(doc["members"])
     sessions = set(calendar)
     for row in doc["observations"]:
         if (row["exchange"], row["fund"]) not in products or row["day"] not in sessions:

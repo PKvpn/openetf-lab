@@ -1,12 +1,16 @@
 # Contribution rights record
 
-Maintain one entry per file or reviewed contribution. Record repository-relative files, contribution identifier, source, author or rights-holder evidence, original license, applicable notices, evidence location, and disposition for separate licensing. The field values for disposition are eligible with documented authority, unresolved, and excluded. Store signed agreements and personal information in the maintainer's private evidence system.
+This is a provenance checklist for the public candidate. It does not establish authorship, transfer rights, or grant a second license. The owner must retain supporting evidence outside the public repository. Use repository-relative paths and record source, author or rights-holder evidence, original terms, notices, and permission for separate licensing before any commercial edition is prepared.
 
-| Material | Provenance | Public license | Separate licensing status |
+| Files | Provenance evidence | Public license | Separate licensing authority |
 |---|---|---|---|
-| Original candidate Python, HTML, synthetic fixtures, tests and documentation | Developed for OpenETF Lab in the local candidate, reviewed file by file | AGPL-3.0-only under the owner's release instruction | Unresolved pending verification of all necessary rights and evidence |
-| GNU AGPL license text | Existing Git baseline and canonical GNU text | Verbatim copying under its own notice | Preserve the upstream notice and terms |
-| Build, CI and browser tools | Separately installed or externally invoked dependencies | Respective upstream terms | Track separately and review before bundling |
-| Future external contribution | Review the exact files and provenance before acceptance | As recorded for the accepted contribution | Require documented authority or keep the material out of any separate commercial edition |
+| `.github/workflows/ci.yml`, `.gitignore`, `AGENTS.md`, `MANIFEST.in`, `pyproject.toml`, `tools/verify_distribution.py`, `tools/verify_installation.py` | Created for the local OpenETF Lab candidate | AGPL-3.0-only | Unresolved. Confirm owner rights and retain approval evidence. |
+| `src/openetf_lab/__init__.py`, `cli.py`, `dashboard.html`, `periods.py`, `provenance.py`, `research.py`, `samples.py` | Independently implemented from the public product specification using synthetic data | AGPL-3.0-only | Unresolved. Confirm owner rights and retain approval evidence. |
+| `tests/test_research.py`, `tests/browser/test_dashboard.py` | Synthetic regression and browser tests written for this repository | AGPL-3.0-only | Unresolved. Confirm owner rights and retain approval evidence. |
+| `README.md`, `README.zh-CN.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`, `docs/data-contract.md`, `docs/methodology.md`, `docs/release-review.md`, `docs/rights-record.md`, `docs/status.md` | Project documentation created for this public candidate | AGPL-3.0-only | Unresolved. Confirm owner rights and retain approval evidence. |
+| `LICENSE` | GNU Affero General Public License text present in the initial public Git commit | Preserve GNU text and notice | Not a project-authored relicensing asset. Preserve upstream terms. |
+| `NOTICE` | Project notice accompanying this distribution | AGPL-3.0-only | Unresolved. Confirm owner rights and retain approval evidence. |
+| `docs/assets/synthetic-demo-desktop.png`, `docs/assets/synthetic-demo-mobile.png` | Screenshots generated from the bundled fictional sample and reviewed dashboard | AGPL-3.0-only | Unresolved. Confirm owner rights and retain approval evidence. |
+| Future contributions | Review each exact file, source, author authority, and upstream terms before acceptance | As recorded for the contribution | Require written rights sufficient for the intended separate license, or exclude the contribution from a separately licensed edition. A PR, DCO sign-off, or attribution alone does not establish that authority. |
 
-The project owner determines whether any separate license can be granted. The record does not grant permission. Review dependencies, generated materials and the proposed commercial source tree together before authorizing a separate distribution.
+The existing public release candidate commit uses a nonpersonal placeholder email. Do not publish local Git configuration or replace public history to change it. New candidate commits should use a privacy-safe project placeholder unless the maintainer deliberately configures an authorized public address. No contributor personal information or signed agreements belong in this file.

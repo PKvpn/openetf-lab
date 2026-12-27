@@ -4,7 +4,7 @@
 from collections import defaultdict
 from decimal import Decimal, localcontext
 
-from .provenance import digest, instant, visible_observations
+from .provenance import digest, instant, validate_membership_intervals, visible_observations
 
 
 def metric(row, key):
@@ -102,6 +102,8 @@ def summarize(pools):
 
 def report(dataset, target, cutoff):
     """Produce a reproducible point-in-time report for a listed session."""
+    # 2026-12-27 | gpt-6-luna | Reject ambiguous assignments for direct Python API callers.
+    validate_membership_intervals(dataset["members"])
     sessions = dataset["calendar"]
     position = sessions.index(target)
     previous = sessions[position - 1] if position else None
