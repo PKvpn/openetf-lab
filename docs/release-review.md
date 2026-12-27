@@ -1,6 +1,6 @@
 # Release review
 
-The repository has public source merged to `main` at `8995056`. PR #1 is merged. The earlier GitHub Actions run reported five successful jobs. Those checks cover the pre-fix tree and do not prove the membership conflict fixed here.
+The repository has public source merged to `main` at `8995056`. PR #1 is merged. The earlier GitHub Actions run reported five successful jobs. The pre-fix run does not prove the membership fix. The pushed repair commit `6e1ac5b` was separately checked by Actions run `52081408227`, with all five jobs successful.
 
 ## Asset-pool membership correction
 
@@ -18,7 +18,7 @@ Build into a new output folder for each candidate. Install the exact wheel path 
 - Verify the installed module path is outside the checkout and inside site-packages.
 - Re-run the Linux symlink test on the hosted Ubuntu runner. The Windows local environment may skip it when symlink creation is denied.
 - Inspect the complete Git tree and artifacts for sensitive information and local machine paths.
-- Keep public release and package index publication pending separate approval.
+- Keep public release and package index publication pending separate approval. The repair branch is public. No PR has been opened, and `main` remains unchanged after `8995056`.
 
 ## Contribution and separate licensing
 
