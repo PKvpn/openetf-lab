@@ -18,6 +18,13 @@ def verify_archive(path, files, notes, source_distribution):
         if set(parts.parts) & {".git", "reports", "data", "__pycache__", ".env"}:
             raise ValueError(f"unexpected archive path: {name}")
     if source_distribution:
+        # 2026-12-27 | gpt-6-luna | Keep README screenshot links present in the source distribution.
+        required_images = {
+            "openetf_lab-0.1.0/docs/assets/synthetic-demo-desktop.png",
+            "openetf_lab-0.1.0/docs/assets/synthetic-demo-mobile.png",
+        }
+        if not required_images.issubset(files):
+            raise ValueError("source distribution is missing synthetic dashboard screenshots")
         root = "openetf_lab-0.1.0/"
         metadata = [files[root + "PKG-INFO"]]
         metadata.extend(value for name, value in files.items() if name.endswith(".egg-info/PKG-INFO"))
